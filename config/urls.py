@@ -44,4 +44,4 @@ if settings.DEBUG:
 
 admin.site.site_header = 'SisVet Promissão'
 admin.site.site_title = 'SisVet Promissão'
-admin.site.index_title = 'Painel Administrativo'
+admin.site.index_title = 'Painel inicial'

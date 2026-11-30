@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib import admin
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -13,13 +13,7 @@ from cadastros.models import Animal, Tutor, ObitoAnimal
 from vacinacoes.models import BoletimVacinacaoRaiva
 from visitas.models import Visita
 
-from docx import Document
-from docx.shared import Pt, Cm, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.enum.table import WD_ALIGN_VERTICAL
-from docx.oxml.ns import qn
-from docx.oxml import OxmlElement
-import io
+from . import word
 
 
 @login_required
@@ -315,7 +309,15 @@ def _coleta_dados_castracoes(mes_selecionado, ano_selecionado):
     return contexto
 
 
+
+# Quem pode abrir os relatórios: usuários com permissão de consultar castrações
+# (os dois grupos do SisVet a têm). Sem sessão, o usuário vai para o login; com
+# sessão e sem a permissão, recebe "acesso negado" (403).
+PERMISSAO_RELATORIOS = 'castracoes.view_castracao'
+
+
 @login_required
+@permission_required(PERMISSAO_RELATORIOS, raise_exception=True)
 def detalhes_castracoes(request):
     # Mês/ano escolhido pelo usuário via ?mes=8&ano=2026, com o mês atual como padrão
     mes_selecionado, ano_selecionado = _ler_mes_ano(request)
@@ -325,188 +327,124 @@ def detalhes_castracoes(request):
     return render(request, 'relatorios/detalhes_castracoes.html', contexto)
 
 
+def _nome_do_animal(castracao):
+    return castracao.animal.nome or '(sem nome)'
+
+
 @login_required
+@permission_required(PERMISSAO_RELATORIOS, raise_exception=True)
 def exportar_castracoes_docx(request):
     """Gera o relatório de castrações do mês/ano filtrado em .docx,
-    espelhando os números mostrados na tela de Detalhes de Castrações.
+    espelhando os números mostrados na tela de Detalhes de castrações.
     """
     mes_selecionado, ano_selecionado = _ler_mes_ano(request)
 
     d = _coleta_dados_castracoes(mes_selecionado, ano_selecionado)
-    mes_nome = d['mes_nome_selecionado'].upper()
+    mes_nome = d['mes_nome_selecionado']
 
-    doc = Document()
-    for section in doc.sections:
-        section.top_margin = Cm(1.5)
-        section.bottom_margin = Cm(1.5)
-        section.left_margin = Cm(1.5)
-        section.right_margin = Cm(1.5)
+    doc = word.novo_documento(f'Relatório de castrações – {mes_nome}/{ano_selecionado}')
+    word.titulo(doc, 'RELATÓRIO DE CASTRAÇÕES', f'{mes_nome} de {ano_selecionado}')
 
-    # --- Cabeçalho ---
-    titulo = doc.add_paragraph()
-    titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = titulo.add_run('PREFEITURA MUNICIPAL DE PROMISSÃO')
-    run.bold = True
-    run.font.size = Pt(13)
-
-    sub = doc.add_paragraph()
-    sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = sub.add_run('Centro de Controle de Zoonoses')
-    run.font.size = Pt(11)
-
-    sub2 = doc.add_paragraph()
-    sub2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = sub2.add_run(f'RELATÓRIO DE CASTRAÇÕES — {mes_nome}/{ano_selecionado}')
-    run.bold = True
-    run.font.size = Pt(13)
-    run.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
-
-    emitido = doc.add_paragraph()
-    emitido.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = emitido.add_run(f'Emitido em {timezone.localtime().strftime("%d/%m/%Y às %H:%M")}')
-    run.italic = True
-    run.font.size = Pt(8)
-    run.font.color.rgb = RGBColor(0x80, 0x80, 0x80)
-
-    doc.add_paragraph()
-
-    # --- Resumo do mês (cards) ---
-    _titulo_secao(doc, 'Resumo do mês')
-    resumo_labels = ['Total no mês', 'Agendadas', 'Realizadas', 'Compareceram', 'Faltaram', 'Canceladas']
-    resumo_valores = [
-        d['total_mes'], d['agendadas_mes'], d['realizadas_mes'],
-        d['compareceram_mes'], d['faltaram_mes'], d['canceladas_mes'],
-    ]
-    tabela_resumo = doc.add_table(rows=2, cols=len(resumo_labels))
-    tabela_resumo.style = 'Table Grid'
-    for i, (label, valor) in enumerate(zip(resumo_labels, resumo_valores)):
-        _set_cell_text(tabela_resumo.rows[0].cells[i], label, bold=True, size=8)
-        _sombrear_celula(tabela_resumo.rows[0].cells[i], '2E2E2E')
-        for p in tabela_resumo.rows[0].cells[i].paragraphs:
-            for r in p.runs:
-                r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-        _set_cell_text(tabela_resumo.rows[1].cells[i], valor, bold=True, size=13)
-
-    doc.add_paragraph()
+    # --- Resumo do mês (mesmos contadores da tela) ---
+    word.secao(doc, 'Resumo do mês')
+    word.tabela_indicadores(
+        doc,
+        ['Total no mês', 'Agendadas', 'Realizadas', 'Compareceram', 'Faltaram', 'Canceladas'],
+        [d['total_mes'], d['agendadas_mes'], d['realizadas_mes'],
+         d['compareceram_mes'], d['faltaram_mes'], d['canceladas_mes']],
+    )
 
     # --- Taxa de comparecimento em destaque ---
+    efetivadas = d['compareceram_mes'] + d['realizadas_mes']
+    com_resultado = efetivadas + d['faltaram_mes']
     taxa = d['taxa_comparecimento']
-    cor_taxa = '2E7D32' if taxa >= 80 else ('B8860B' if taxa >= 50 else 'C62828')
-    tabela_taxa = doc.add_table(rows=1, cols=1)
-    cel = tabela_taxa.rows[0].cells[0]
-    _sombrear_celula(cel, cor_taxa)
-    p = cel.paragraphs[0]
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run('TAXA DE COMPARECIMENTO NO MÊS: ')
-    run.bold = True
-    run.font.size = Pt(10)
-    run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-    run2 = p.add_run(f'{taxa}%'.replace('.', ','))
-    run2.bold = True
-    run2.font.size = Pt(14)
-    run2.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    if not com_resultado:
+        cor, faixa, valor = word.CINZA_TEXTO, word.CINZA_FAIXA, '—'
+        detalhe = 'Ainda não há registros com resultado neste mês.'
+    else:
+        if taxa >= 80:
+            cor, faixa = word.VERDE, word.VERDE_FAIXA
+        elif taxa >= 50:
+            cor, faixa = word.AMARELO, word.AMARELO_FAIXA
+        else:
+            cor, faixa = word.VERMELHO, word.VERMELHO_FAIXA
+        valor = f'{taxa}%'.replace('.', ',')
+        detalhe = f'{efetivadas} compareceram de {com_resultado} registros com resultado'
 
-    doc.add_paragraph()
+    word.paragrafo(doc, depois=2)
+    destaque = word.nova_tabela(doc, 1, 2, verticais=False, folga_vertical=110)
+    esquerda, direita = destaque.rows[0].cells
+    p = word.texto_celula(esquerda, 'Taxa de comparecimento no mês', 10.5, negrito=True,
+                          cor=cor, alinhamento=word.ESQUERDA)
+    p = esquerda.add_paragraph()
+    p.paragraph_format.space_before = p.paragraph_format.space_after = 0
+    word.escrever(p, detalhe, 8.5, cor=word.CINZA_TEXTO)
+    word.texto_celula(direita, valor, 20, negrito=True, cor=cor, alinhamento=word.DIREITA)
+    for celula in (esquerda, direita):
+        word.sombrear(celula, faixa)
+    word.larguras(destaque, [12.5, 4.5])
 
-    # --- Castrações por espécie e sexo ---
-    _titulo_secao(doc, 'Castrações efetivadas por espécie e sexo (realizada ou compareceu)')
-    especie_labels = ['Cães machos', 'Cadelas', 'Gatos machos', 'Gatas']
-    especie_valores = [d['cao_macho'], d['cao_femea'], d['gato_macho'], d['gato_femea']]
-    tabela_especie = doc.add_table(rows=2, cols=4)
-    tabela_especie.style = 'Table Grid'
-    for i, (label, valor) in enumerate(zip(especie_labels, especie_valores)):
-        _set_cell_text(tabela_especie.rows[0].cells[i], label, bold=True, size=8)
-        _sombrear_celula(tabela_especie.rows[0].cells[i])
-        _set_cell_text(tabela_especie.rows[1].cells[i], valor, bold=True, size=13)
-
-    doc.add_paragraph()
-    p = doc.add_paragraph()
-    run = p.add_run(f'Período: {d["manha_mes"]} efetivadas pela manhã  •  {d["tarde_mes"]} efetivadas à tarde')
-    run.font.size = Pt(9)
-    run.italic = True
-
-    doc.add_paragraph()
+    # --- Castrações efetivadas por espécie e sexo ---
+    word.secao(doc, 'Castrações efetivadas por espécie e sexo')
+    caes = (d['cao_macho'], d['cao_femea'])
+    gatos = (d['gato_macho'], d['gato_femea'])
+    linhas = [
+        ('Cães', caes[0], caes[1], sum(caes)),
+        ('Gatos', gatos[0], gatos[1], sum(gatos)),
+        ('Total', caes[0] + gatos[0], caes[1] + gatos[1], sum(caes) + sum(gatos)),
+    ]
+    tabela = word.nova_tabela(doc, 4, 4)
+    for celula, rotulo in zip(tabela.rows[0].cells, ['Espécie', 'Machos', 'Fêmeas', 'Total']):
+        word.texto_celula(celula, rotulo, 9, negrito=True, cor='FFFFFF')
+        word.sombrear(celula, word.AZUL)
+    for linha, valores in zip(tabela.rows[1:], linhas):
+        total = valores[0] == 'Total'
+        for indice, (celula, valor) in enumerate(zip(linha.cells, valores)):
+            word.texto_celula(celula, valor, 10 if indice else 9.5,
+                              negrito=total or indice in (0, 3),
+                              alinhamento=word.ESQUERDA if indice == 0 else word.CENTRO)
+            if total:
+                word.sombrear(celula, word.AZUL_FAIXA)
+    word.larguras(tabela, [5.0, 4.0, 4.0, 4.0])
+    word.paragrafo(
+        doc,
+        f'São contadas as castrações com o status Compareceu ou Realizada.  '
+        f'Por período: {d["manha_mes"]} pela manhã e {d["tarde_mes"]} à tarde.',
+        8.5, italico=True, cor=word.CINZA_TEXTO, antes=4)
 
     # --- Faltas do mês ---
-    _titulo_secao(doc, f'Faltas em {mes_nome.title()}/{ano_selecionado} ({d["total_faltas_do_mes"]})')
     faltas = list(d['faltas_do_mes'])
+    word.secao(doc, f'Faltas em {mes_nome.lower()} de {ano_selecionado} ({d["total_faltas_do_mes"]})')
     if faltas:
-        tabela_faltas = doc.add_table(rows=1 + len(faltas), cols=5)
-        tabela_faltas.style = 'Table Grid'
-        cab = tabela_faltas.rows[0]
-        for i, h in enumerate(['Data', 'Período', 'Animal', 'Tutor', 'Telefone']):
-            _set_cell_text(cab.cells[i], h, bold=True, size=8)
-            _sombrear_celula(cab.cells[i])
-        for i, c in enumerate(faltas, start=1):
-            row = tabela_faltas.rows[i]
-            _set_cell_text(row.cells[0], c.data_agendada.strftime('%d/%m/%Y'), bold=False, size=8)
-            _set_cell_text(row.cells[1], c.get_periodo_display(), bold=False, size=8)
-            _set_cell_text(row.cells[2], c.animal.nome or '—', bold=False, size=8)
-            _set_cell_text(row.cells[3], c.tutor.nome, bold=False, size=8)
-            _set_cell_text(row.cells[4], c.tutor.telefone or '—', bold=False, size=8)
+        word.tabela_listagem(
+            doc,
+            ['Data', 'Período', 'Animal', 'Tutor', 'Telefone'],
+            [(c.data_agendada.strftime('%d/%m/%Y'), c.get_periodo_display(),
+              _nome_do_animal(c), c.tutor.nome, c.tutor.telefone or '—') for c in faltas],
+            [2.3, 1.9, 4.0, 5.8, 3.0],
+        )
     else:
-        p = doc.add_paragraph()
-        run = p.add_run(f'Nenhuma falta registrada em {mes_nome.title()}/{ano_selecionado}.')
-        run.italic = True
-        run.font.size = Pt(9)
-
-    doc.add_paragraph()
+        word.paragrafo(doc, f'Nenhuma falta registrada em {mes_nome.lower()} de {ano_selecionado}.',
+                       9, italico=True, cor=word.CINZA_TEXTO)
 
     # --- Próximas castrações agendadas ---
     proximas = list(d['proximas'])
-    _titulo_secao(doc, 'Próximas castrações agendadas')
+    word.secao(doc, 'Próximas castrações agendadas')
     if proximas:
-        tabela_prox = doc.add_table(rows=1 + len(proximas), cols=4)
-        tabela_prox.style = 'Table Grid'
-        cab = tabela_prox.rows[0]
-        for i, h in enumerate(['Data', 'Período', 'Animal', 'Tutor']):
-            _set_cell_text(cab.cells[i], h, bold=True, size=8)
-            _sombrear_celula(cab.cells[i])
-        for i, c in enumerate(proximas, start=1):
-            row = tabela_prox.rows[i]
-            _set_cell_text(row.cells[0], c.data_agendada.strftime('%d/%m/%Y'), bold=False, size=8)
-            _set_cell_text(row.cells[1], c.get_periodo_display(), bold=False, size=8)
-            _set_cell_text(row.cells[2], c.animal.nome or '—', bold=False, size=8)
-            _set_cell_text(row.cells[3], c.tutor.nome, bold=False, size=8)
+        word.tabela_listagem(
+            doc,
+            ['Data', 'Período', 'Animal', 'Tutor'],
+            [(c.data_agendada.strftime('%d/%m/%Y'), c.get_periodo_display(),
+              _nome_do_animal(c), c.tutor.nome) for c in proximas],
+            [2.3, 1.9, 5.0, 7.8],
+        )
     else:
-        p = doc.add_paragraph()
-        run = p.add_run('Nenhuma castração agendada.')
-        run.italic = True
-        run.font.size = Pt(9)
+        word.paragrafo(doc, 'Nenhuma castração agendada.', 9, italico=True, cor=word.CINZA_TEXTO)
 
-    # --- Rodapé / assinatura ---
-    doc.add_paragraph()
-    doc.add_paragraph()
-    assinatura = doc.add_paragraph()
-    assinatura.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = assinatura.add_run('_' * 50)
-    run.font.size = Pt(10)
-    cargo = doc.add_paragraph()
-    cargo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = cargo.add_run('Responsável pelo Setor de Zoonoses')
-    run.font.size = Pt(9)
+    word.assinatura(doc)
 
-    buffer = io.BytesIO()
-    doc.save(buffer)
-    buffer.seek(0)
-
-    response = HttpResponse(
-        buffer.read(),
-        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    )
     nome_arquivo = f'relatorio_castracoes_{mes_selecionado:02d}_{ano_selecionado}.docx'
-    response['Content-Disposition'] = f'attachment; filename="{nome_arquivo}"'
-    return response
-
-
-def _titulo_secao(doc, texto):
-    p = doc.add_paragraph()
-    run = p.add_run(texto.upper())
-    run.bold = True
-    run.font.size = Pt(11)
-    run.font.color.rgb = RGBColor(0x40, 0x40, 0x40)
-    p.paragraph_format.space_before = Pt(6)
-    p.paragraph_format.space_after = Pt(4)
+    return word.resposta_docx(doc, nome_arquivo)
 
 
 MESES_PT = [
@@ -580,27 +518,41 @@ def _formatar(v):
     return str(v)
 
 
-def _set_cell_text(cell, text, bold=True, size=9, center=True):
-    cell.text = ''
-    p = cell.paragraphs[0]
-    if center:
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = p.add_run(str(text))
-    run.bold = bold
-    run.font.size = Pt(size)
-    cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+# Colunas do resumo anual, na ordem do formulário usado pelo setor
+_COLUNAS_ANUAL = ['visitas_urbana', 'visitas_rural', 'cao_macho', 'cao_femea',
+                  'gato_macho', 'gato_femea', 'vacinacao_rotina', None,
+                  'animais_atendidos', None]   # None = coluna preenchida à mão
 
 
-def _sombrear_celula(cell, cor_hex='D9D9D9'):
-    tc_pr = cell._tc.get_or_add_tcPr()
-    shd = OxmlElement('w:shd')
-    shd.set(qn('w:val'), 'clear')
-    shd.set(qn('w:color'), 'auto')
-    shd.set(qn('w:fill'), cor_hex)
-    tc_pr.append(shd)
+def _linha_de_valores(linha, rotulo, dados, cor_fundo=None, destaque=False):
+    """Preenche uma linha do resumo anual (mês, quadrimestre ou ano)."""
+    word.texto_celula(linha.cells[0], rotulo, 7.5, negrito=True, alinhamento=word.ESQUERDA)
+    for celula, chave in zip(linha.cells[1:], _COLUNAS_ANUAL):
+        valor = '-' if chave is None else _formatar(dados[chave])
+        word.texto_celula(celula, valor, 8.5, negrito=destaque)
+    for celula in linha.cells:
+        if cor_fundo:
+            word.sombrear(celula, cor_fundo)
+    if not cor_fundo:
+        word.sombrear(linha.cells[0], word.CINZA_FAIXA)
+
+
+def _linha_de_totais(linha, dados, cor_fundo=None):
+    """Linha logo abaixo de cada mês/quadrimestre/ano, com os dois totais."""
+    word.texto_celula(linha.cells[0], '', 7.5)
+    visitas = linha.cells[1].merge(linha.cells[2])
+    word.texto_celula(visitas, f'TOTAL DE VISITAS: {_formatar(dados["total_visitas"])}',
+                      7, negrito=True, cor=word.CINZA_TEXTO)
+    animais = linha.cells[3].merge(linha.cells[10])
+    word.texto_celula(animais, f'TOTAL DE ANIMAIS: {_formatar(dados["total_animais"])}',
+                      7, negrito=True, cor=word.CINZA_TEXTO)
+    if cor_fundo:
+        for celula in (linha.cells[0], visitas, animais):
+            word.sombrear(celula, cor_fundo)
 
 
 @login_required
+@permission_required(PERMISSAO_RELATORIOS, raise_exception=True)
 def gerar_resumo_anual(request):
     ano = _ano_valido(request.GET.get('ano'), timezone.now().year)
 
@@ -608,234 +560,99 @@ def gerar_resumo_anual(request):
     for mes in range(1, 13):
         dados_meses[mes] = _coleta_dados_mes(ano, mes)
 
-    def soma_quadrimestre(meses):
-        chaves = ['visitas_urbana', 'visitas_rural', 'cao_macho', 'cao_femea',
-                  'gato_macho', 'gato_femea', 'vacinacao_rotina', 'animais_atendidos',
-                  'total_visitas', 'total_animais']
-        resultado = {}
-        for chave in chaves:
-            resultado[chave] = sum(dados_meses[m][chave] for m in meses)
-        resultado['teste_lva'] = ''
-        resultado['suporte_pm'] = ''
-        return resultado
+    chaves = ['visitas_urbana', 'visitas_rural', 'cao_macho', 'cao_femea',
+              'gato_macho', 'gato_femea', 'vacinacao_rotina', 'animais_atendidos',
+              'total_visitas', 'total_animais']
 
-    quad1 = soma_quadrimestre([1, 2, 3, 4])
-    quad2 = soma_quadrimestre([5, 6, 7, 8])
-    quad3 = soma_quadrimestre([9, 10, 11, 12])
+    def somar(partes):
+        # O total do ano usa a mesma composição dos totais mensais e quadrimestrais.
+        return {chave: sum(parte[chave] for parte in partes) for chave in chaves}
 
-    # O total anual usa a mesma composição dos totais mensais e quadrimestrais.
-    anual_total_animais = quad1['total_animais'] + quad2['total_animais'] + quad3['total_animais']
+    quadrimestres = {
+        1: somar([dados_meses[m] for m in (1, 2, 3, 4)]),
+        2: somar([dados_meses[m] for m in (5, 6, 7, 8)]),
+        3: somar([dados_meses[m] for m in (9, 10, 11, 12)]),
+    }
+    anual = somar(quadrimestres.values())
 
-    doc = Document()
+    doc = word.novo_documento(f'Resumo de atividades – {ano}', margem_cm=1.2)
+    word.titulo(doc, f'RESUMO DE ATIVIDADES – {ano}', 'Centro de Controle de Zoonoses / Casa Pet')
 
-    for section in doc.sections:
-        section.top_margin = Cm(1)
-        section.bottom_margin = Cm(1)
-        section.left_margin = Cm(1)
-        section.right_margin = Cm(1)
+    # 2 linhas de cabeçalho + (mês + total) x 12 + (quadrimestre + total) x 3 + (ano + total)
+    tabela = word.nova_tabela(doc, 2 + 12 * 2 + 3 * 2 + 2, 11, folga_vertical=35)
 
-    titulo = doc.add_paragraph()
-    titulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = titulo.add_run('CENTRO DE CONTROLE DE ZOONOSES/CASA PET')
-    run.bold = True
-    run.font.size = Pt(12)
+    cab1, cab2 = tabela.rows[0], tabela.rows[1]
+    for linha in (cab1, cab2):
+        word.repetir_cabecalho(linha)
+    titulos = {0: 'ATIVIDADE / MÊS', 1: 'VISITAS ZONA URBANA', 2: 'VISITAS ZONA RURAL',
+               7: 'VACINAÇÃO ANTIRRÁBICA (ROTINA)', 8: 'TESTE RÁPIDO DE LVA',
+               9: 'ANIMAIS ATENDIDOS', 10: 'SUPORTE À POLÍCIA AMBIENTAL'}
+    for coluna, rotulo in titulos.items():
+        celula = cab1.cells[coluna].merge(cab2.cells[coluna])   # ocupa as duas linhas
+        word.texto_celula(celula, rotulo, 6, negrito=True, cor='FFFFFF')
+        word.sombrear(celula, word.AZUL)
+    for inicio, rotulo in ((3, 'CASTRAÇÃO CANINA'), (5, 'CASTRAÇÃO FELINA')):
+        celula = cab1.cells[inicio].merge(cab1.cells[inicio + 1])
+        word.texto_celula(celula, rotulo, 7, negrito=True, cor='FFFFFF')
+        word.sombrear(celula, word.AZUL)
+        for coluna, sexo in ((inicio, 'MACHO'), (inicio + 1, 'FÊMEA')):
+            word.texto_celula(cab2.cells[coluna], sexo, 7, negrito=True, cor='FFFFFF')
+            word.sombrear(cab2.cells[coluna], word.AZUL)
 
-    subtitulo = doc.add_paragraph()
-    subtitulo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = subtitulo.add_run(f'RESUMO DE ATIVIDADES – {ano}')
-    run.bold = True
-    run.font.size = Pt(12)
+    indice = 2
+    for mes, nome in enumerate(MESES_PT, start=1):
+        _linha_de_valores(tabela.rows[indice], nome, dados_meses[mes])
+        _linha_de_totais(tabela.rows[indice + 1], dados_meses[mes])
+        indice += 2
+        if mes in (4, 8, 12):
+            numero = mes // 4
+            _linha_de_valores(tabela.rows[indice], f'{numero}º QUADRIMESTRE', quadrimestres[numero],
+                              cor_fundo=word.AZUL_FAIXA, destaque=True)
+            _linha_de_totais(tabela.rows[indice + 1], quadrimestres[numero], cor_fundo=word.AZUL_FAIXA)
+            indice += 2
+    _linha_de_valores(tabela.rows[indice], 'ANUAL', anual, cor_fundo='B8CCE4', destaque=True)
+    _linha_de_totais(tabela.rows[indice + 1], anual, cor_fundo='B8CCE4')
 
-    doc.add_paragraph()
+    for linha in tabela.rows:
+        word.nao_quebrar_linha(linha)
+    word.larguras(tabela, [3.1, 1.75, 1.75, 1.3, 1.3, 1.3, 1.3, 1.9, 1.6, 1.65, 1.65])
 
-    sequencia = []
-    for i, mes_nome in enumerate(MESES_PT):
-        sequencia.append(('mes', i + 1, mes_nome))
-        sequencia.append(('total_mes', i + 1, None))
-        if (i + 1) in [4, 8, 12]:
-            quad_num = (i + 1) // 4
-            sequencia.append(('quadrimestre', quad_num, f'{quad_num}º QUADRIM.'))
-            sequencia.append(('total_quad', quad_num, None))
-    sequencia.append(('anual', 0, 'ANUAL'))
-    sequencia.append(('total_anual', 0, None))
+    word.paragrafo(
+        doc,
+        'São contadas as castrações com o status Compareceu ou Realizada. '
+        'As colunas "Teste rápido de LVA" e "Suporte à Polícia Ambiental" e o quadro '
+        'da Casa Pet não têm cadastro no SisVet e são preenchidos à mão.',
+        8, italico=True, cor=word.CINZA_TEXTO, antes=5)
 
-    n_colunas = 11
-    n_linhas = 2 + len(sequencia)
+    # --- Casa Pet: quadro em branco, para preenchimento manual ---
+    p = word.paragrafo(doc, depois=6, alinhamento=word.CENTRO)
+    p.paragraph_format.page_break_before = True
+    word.escrever(p, 'CASA PET', 14, negrito=True, cor=word.AZUL)
 
-    tabela = doc.add_table(rows=n_linhas, cols=n_colunas)
-    tabela.style = 'Table Grid'
-
-    cab1 = tabela.rows[0]
-    _set_cell_text(cab1.cells[0], 'ATIVIDADE/MÊS', size=8)
-    _sombrear_celula(cab1.cells[0])
-    _set_cell_text(cab1.cells[1], 'VISITAS ZONA URBANA', size=8)
-    _sombrear_celula(cab1.cells[1])
-    _set_cell_text(cab1.cells[2], 'VISITAS ZONA RURAL', size=8)
-    _sombrear_celula(cab1.cells[2])
-
-    cao_merged = cab1.cells[3].merge(cab1.cells[4])
-    _set_cell_text(cao_merged, 'CASTRAÇÃO CANINA', size=8)
-    _sombrear_celula(cao_merged)
-
-    gato_merged = cab1.cells[5].merge(cab1.cells[6])
-    _set_cell_text(gato_merged, 'CASTRAÇÃO FELINA', size=8)
-    _sombrear_celula(gato_merged)
-
-    _set_cell_text(cab1.cells[7], 'VACINAÇÃO ANTIRRÁBICA ROTINA', size=8)
-    _sombrear_celula(cab1.cells[7])
-    _set_cell_text(cab1.cells[8], 'TESTE RÁPIDO DE LVA', size=8)
-    _sombrear_celula(cab1.cells[8])
-    _set_cell_text(cab1.cells[9], 'ANIMAIS ATENDIDOS', size=8)
-    _sombrear_celula(cab1.cells[9])
-    _set_cell_text(cab1.cells[10], 'SUPORTE POLÍCIA AMBIENTAL', size=8)
-    _sombrear_celula(cab1.cells[10])
-
-    cab2 = tabela.rows[1]
-    _set_cell_text(cab2.cells[0], '', size=8)
-    _set_cell_text(cab2.cells[1], '', size=8)
-    _set_cell_text(cab2.cells[2], '', size=8)
-    _set_cell_text(cab2.cells[3], 'MACHO', size=8)
-    _sombrear_celula(cab2.cells[3])
-    _set_cell_text(cab2.cells[4], 'FÊMEA', size=8)
-    _sombrear_celula(cab2.cells[4])
-    _set_cell_text(cab2.cells[5], 'MACHO', size=8)
-    _sombrear_celula(cab2.cells[5])
-    _set_cell_text(cab2.cells[6], 'FÊMEA', size=8)
-    _sombrear_celula(cab2.cells[6])
-    for i in range(7, 11):
-        _set_cell_text(cab2.cells[i], '', size=8)
-
-    linha_idx = 2
-    for tipo, num, nome in sequencia:
-        row = tabela.rows[linha_idx]
-
-        if tipo == 'mes':
-            d = dados_meses[num]
-            _set_cell_text(row.cells[0], nome, size=8)
-            _sombrear_celula(row.cells[0])
-            _set_cell_text(row.cells[1], _formatar(d['visitas_urbana']), bold=True, size=8)
-            _set_cell_text(row.cells[2], _formatar(d['visitas_rural']), bold=True, size=8)
-            _set_cell_text(row.cells[3], _formatar(d['cao_macho']), bold=True, size=8)
-            _set_cell_text(row.cells[4], _formatar(d['cao_femea']), bold=True, size=8)
-            _set_cell_text(row.cells[5], _formatar(d['gato_macho']), bold=True, size=8)
-            _set_cell_text(row.cells[6], _formatar(d['gato_femea']), bold=True, size=8)
-            _set_cell_text(row.cells[7], _formatar(d['vacinacao_rotina']), bold=True, size=8)
-            _set_cell_text(row.cells[8], '-', bold=True, size=8)
-            _set_cell_text(row.cells[9], _formatar(d['animais_atendidos']), bold=True, size=8)
-            _set_cell_text(row.cells[10], '-', bold=True, size=8)
-
-        elif tipo == 'total_mes':
-            d = dados_meses[num]
-            c0 = row.cells[0]
-            _set_cell_text(c0, '', size=8)
-            v_merged = row.cells[1].merge(row.cells[2])
-            _set_cell_text(v_merged, f'TOTAL DE VISITAS: {_formatar(d["total_visitas"])}', size=8)
-            a_merged = row.cells[3].merge(row.cells[10])
-            _set_cell_text(a_merged, f'TOTAL DE ANIMAIS: {_formatar(d["total_animais"])}', size=8)
-
-        elif tipo == 'quadrimestre':
-            if num == 1:
-                d = quad1
-            elif num == 2:
-                d = quad2
-            else:
-                d = quad3
-            _set_cell_text(row.cells[0], nome, size=8)
-            _sombrear_celula(row.cells[0])
-            _set_cell_text(row.cells[1], _formatar(d['visitas_urbana']), bold=True, size=8)
-            _set_cell_text(row.cells[2], _formatar(d['visitas_rural']), bold=True, size=8)
-            _set_cell_text(row.cells[3], _formatar(d['cao_macho']), bold=True, size=8)
-            _set_cell_text(row.cells[4], _formatar(d['cao_femea']), bold=True, size=8)
-            _set_cell_text(row.cells[5], _formatar(d['gato_macho']), bold=True, size=8)
-            _set_cell_text(row.cells[6], _formatar(d['gato_femea']), bold=True, size=8)
-            _set_cell_text(row.cells[7], _formatar(d['vacinacao_rotina']), bold=True, size=8)
-            _set_cell_text(row.cells[8], '-', bold=True, size=8)
-            _set_cell_text(row.cells[9], _formatar(d['animais_atendidos']), bold=True, size=8)
-            _set_cell_text(row.cells[10], '-', bold=True, size=8)
-            for c in row.cells:
-                _sombrear_celula(c, 'F2F2F2')
-
-        elif tipo == 'total_quad':
-            if num == 1:
-                d = quad1
-            elif num == 2:
-                d = quad2
-            else:
-                d = quad3
-            _set_cell_text(row.cells[0], '', size=8)
-            v_merged = row.cells[1].merge(row.cells[2])
-            _set_cell_text(v_merged, f'TOTAL DE VISITAS: {_formatar(d["total_visitas"])}', size=8)
-            a_merged = row.cells[3].merge(row.cells[10])
-            _set_cell_text(a_merged, f'TOTAL DE ANIMAIS: {_formatar(d["total_animais"])}', size=8)
-
-        elif tipo == 'anual':
-            _set_cell_text(row.cells[0], 'ANUAL', size=8)
-            _sombrear_celula(row.cells[0], 'BFBFBF')
-            cao_m = quad1['cao_macho'] + quad2['cao_macho'] + quad3['cao_macho']
-            cao_f = quad1['cao_femea'] + quad2['cao_femea'] + quad3['cao_femea']
-            gato_m = quad1['gato_macho'] + quad2['gato_macho'] + quad3['gato_macho']
-            gato_f = quad1['gato_femea'] + quad2['gato_femea'] + quad3['gato_femea']
-            def soma(chave):
-                return quad1[chave] + quad2[chave] + quad3[chave]
-            _set_cell_text(row.cells[1], _formatar(soma('visitas_urbana')), bold=True, size=8)
-            _set_cell_text(row.cells[2], _formatar(soma('visitas_rural')), bold=True, size=8)
-            _set_cell_text(row.cells[3], _formatar(cao_m), bold=True, size=8)
-            _set_cell_text(row.cells[4], _formatar(cao_f), bold=True, size=8)
-            _set_cell_text(row.cells[5], _formatar(gato_m), bold=True, size=8)
-            _set_cell_text(row.cells[6], _formatar(gato_f), bold=True, size=8)
-            _set_cell_text(row.cells[7], _formatar(soma('vacinacao_rotina')), bold=True, size=8)
-            _set_cell_text(row.cells[8], '-', size=8)
-            _set_cell_text(row.cells[9], _formatar(soma('animais_atendidos')), bold=True, size=8)
-            _set_cell_text(row.cells[10], '-', size=8)
-            for c in row.cells:
-                _sombrear_celula(c, 'BFBFBF')
-
-        elif tipo == 'total_anual':
-            _set_cell_text(row.cells[0], '', size=8)
-            v_merged = row.cells[1].merge(row.cells[2])
-            total_v = quad1['total_visitas'] + quad2['total_visitas'] + quad3['total_visitas']
-            _set_cell_text(v_merged, f'TOTAL DE VISITAS: {_formatar(total_v)}', size=8)
-            a_merged = row.cells[3].merge(row.cells[10])
-            _set_cell_text(a_merged, f'TOTAL DE ANIMAIS: {_formatar(anual_total_animais)}', size=8)
-
-        linha_idx += 1
-
-    doc.add_paragraph()
-    titulo_cp = doc.add_paragraph()
-    titulo_cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = titulo_cp.add_run('CASA PET')
-    run.bold = True
-    run.font.size = Pt(12)
-
-    tabela_cp = doc.add_table(rows=18, cols=7)
-    tabela_cp.style = 'Table Grid'
-
-    headers_cp = ['MÊS', 'Nº CÃES ABRIGADOS', 'Nº CÃES RECOLHIDOS', 'Nº CÃES DOADOS',
-                  'Nº ÓBITOS', 'Nº EUTANÁSIAS', 'Nº CÃES ADOTADOS EM FEIRAS']
-    cab = tabela_cp.rows[0]
-    for i, h in enumerate(headers_cp):
-        _set_cell_text(cab.cells[i], h, size=8)
-        _sombrear_celula(cab.cells[i])
-
-    linhas_cp = list(MESES_PT[:4]) + ['1º QUADRIM.'] + list(MESES_PT[4:8]) + ['2º QUADRIM.'] + \
-                list(MESES_PT[8:12]) + ['3º QUADRIM.'] + ['ANUAL']
-    for i, nome in enumerate(linhas_cp, start=1):
-        row = tabela_cp.rows[i]
-        _set_cell_text(row.cells[0], nome, size=8)
-        if 'QUADRIM' in nome or nome == 'ANUAL':
-            _sombrear_celula(row.cells[0], 'BFBFBF')
+    colunas_cp = ['MÊS', 'Nº DE CÃES ABRIGADOS', 'Nº DE CÃES RECOLHIDOS', 'Nº DE CÃES DOADOS',
+                  'Nº DE ÓBITOS', 'Nº DE EUTANÁSIAS', 'Nº DE CÃES ADOTADOS EM FEIRAS']
+    linhas_cp = (list(MESES_PT[:4]) + ['1º QUADRIMESTRE'] + list(MESES_PT[4:8]) + ['2º QUADRIMESTRE']
+                 + list(MESES_PT[8:12]) + ['3º QUADRIMESTRE', 'ANUAL'])
+    tabela_cp = word.nova_tabela(doc, 1 + len(linhas_cp), len(colunas_cp), folga_vertical=120)
+    word.repetir_cabecalho(tabela_cp.rows[0])
+    for celula, rotulo in zip(tabela_cp.rows[0].cells, colunas_cp):
+        word.texto_celula(celula, rotulo, 7.5, negrito=True, cor='FFFFFF')
+        word.sombrear(celula, word.AZUL)
+    for linha, nome in zip(tabela_cp.rows[1:], linhas_cp):
+        if nome == 'ANUAL':
+            fundo = 'B8CCE4'
+        elif 'QUADRIMESTRE' in nome:
+            fundo = word.AZUL_FAIXA
         else:
-            _sombrear_celula(row.cells[0])
-        for j in range(1, 7):
-            _set_cell_text(row.cells[j], '', size=8)
+            fundo = None
+        word.texto_celula(linha.cells[0], nome, 8, negrito=True, alinhamento=word.ESQUERDA)
+        for celula in linha.cells[1:]:
+            word.texto_celula(celula, '', 8)
+        for celula in linha.cells:
+            if fundo:
+                word.sombrear(celula, fundo)
+        if not fundo:
+            word.sombrear(linha.cells[0], word.CINZA_FAIXA)
+    word.larguras(tabela_cp, [3.6] + [2.5] * 6)
 
-    buffer = io.BytesIO()
-    doc.save(buffer)
-    buffer.seek(0)
-
-    response = HttpResponse(
-        buffer.read(),
-        content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    )
-    response['Content-Disposition'] = f'attachment; filename="resumo_anual_{ano}.docx"'
-    return response
+    return word.resposta_docx(doc, f'resumo_anual_{ano}.docx')

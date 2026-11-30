@@ -11,7 +11,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 from pathlib import Path
-from decouple import config
+from decouple import config, Csv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -26,7 +26,14 @@ SECRET_KEY = config('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.1.61']
+# Endereços pelos quais o sistema pode ser acessado. O endereço do servidor na
+# rede da prefeitura fica no arquivo .env (ALLOWED_HOSTS=localhost,127.0.0.1,<IP>),
+# para que uma troca de IP não exija alterar o código.
+ALLOWED_HOSTS = config(
+    'ALLOWED_HOSTS',
+    default='localhost,127.0.0.1',
+    cast=Csv(),
+)
 
 
 # Application definition
@@ -123,6 +130,12 @@ TIME_ZONE = 'America/Sao_Paulo'
 
 USE_I18N = True
 
+# Traduções próprias do painel (rótulos do tema e frases do Django ajustadas)
+LOCALE_PATHS = [BASE_DIR / 'locale']
+
+# Datas no formato usado no setor (12/11/2026), em vez de "12 de Novembro de 2026"
+FORMAT_MODULE_PATH = ['config.formats']
+
 USE_TZ = True
 
 
@@ -133,6 +146,9 @@ STATIC_URL = 'static/'
 
 # As páginas de relatório protegidas redirecionam para o login do painel.
 LOGIN_URL = '/admin/login/'
+# Depois do login, sem página de destino definida, o usuário vai para o painel
+# (o padrão do Django, /accounts/profile/, não existe no SisVet).
+LOGIN_REDIRECT_URL = '/admin/'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -151,10 +167,11 @@ JAZZMIN_SETTINGS = {
 
     "topmenu_links": [
         {"name": "Início", "url": "/admin/", "icon": "fas fa-home"},
-        {"name": "Detalhes de Castrações", "url": "/detalhes-castracoes/", "icon": "fas fa-cut"},
+        {"name": "Detalhes de castrações", "url": "/detalhes-castracoes/", "icon": "fas fa-cut",
+         "permissions": ["castracoes.view_castracao"]},
     ],
 
-    "copyright": "Setor de Zoonoses - Promissão",
+    "copyright": "Setor de Zoonoses – Prefeitura de Promissão",
 
     "user_avatar": None,
     "show_sidebar": True,

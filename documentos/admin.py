@@ -17,8 +17,8 @@ class DocumentoBaseAdmin(admin.ModelAdmin):
 class TermoEutanasia(Documento):
     class Meta:
         proxy = True
-        verbose_name = 'Termo de eutanásia'
-        verbose_name_plural = 'Termos de eutanásia'
+        verbose_name = 'termo de eutanásia'
+        verbose_name_plural = 'termos de eutanásia'
 
 
 @admin.register(TermoEutanasia)
@@ -37,8 +37,8 @@ class TermoEutanasiaAdmin(DocumentoBaseAdmin):
 class AutorizacaoProcedimento(Documento):
     class Meta:
         proxy = True
-        verbose_name = 'Autorização de procedimento'
-        verbose_name_plural = 'Autorizações de procedimento'
+        verbose_name = 'autorização de procedimento'
+        verbose_name_plural = 'autorizações de procedimento'
 
 
 @admin.register(AutorizacaoProcedimento)
@@ -57,8 +57,8 @@ class AutorizacaoProcedimentoAdmin(DocumentoBaseAdmin):
 class Exame(Documento):
     class Meta:
         proxy = True
-        verbose_name = 'Exame'
-        verbose_name_plural = 'Exames'
+        verbose_name = 'exame'
+        verbose_name_plural = 'exames'
 
 
 @admin.register(Exame)
@@ -77,8 +77,8 @@ class ExameAdmin(DocumentoBaseAdmin):
 class OutroDocumento(Documento):
     class Meta:
         proxy = True
-        verbose_name = 'Outro documento'
-        verbose_name_plural = 'Outros documentos'
+        verbose_name = 'outro documento'
+        verbose_name_plural = 'outros documentos'
 
 
 @admin.register(OutroDocumento)

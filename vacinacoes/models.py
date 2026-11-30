@@ -36,8 +36,8 @@ class BoletimVacinacaoRaiva(models.Model):
         return self.caes + self.gatos + self.outros
 
     class Meta:
-        verbose_name = 'Boletim de vacinação antirrábica'
-        verbose_name_plural = 'Boletins de vacinação antirrábica'
+        verbose_name = 'boletim de vacinação antirrábica'
+        verbose_name_plural = 'boletins de vacinação antirrábica'
 
     def __str__(self):
         return f'Vacinação Raiva - {self.data.strftime("%d/%m/%Y")} - Total: {self.total}'

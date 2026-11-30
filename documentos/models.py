@@ -19,8 +19,8 @@ class Documento(models.Model):
     criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Criado em')
 
     class Meta:
-        verbose_name = 'Documento'
-        verbose_name_plural = 'Documentos'
+        verbose_name = 'documento'
+        verbose_name_plural = 'documentos'
 
     def clean(self):
         if self.animal_id and self.tutor_id and self.animal.tutor_id != self.tutor_id:

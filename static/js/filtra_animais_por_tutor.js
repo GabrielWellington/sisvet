@@ -15,6 +15,9 @@
 
         let ignorarProximoChangeTutor = false;
 
+        // Acrescenta o tutor escolhido à busca de animais. O Select2 guarda uma
+        // cópia própria das opções de busca (dataAdapter.ajaxOptions), e é essa
+        // cópia que ele consulta a cada pesquisa; por isso é ela que recebe o filtro.
         function aplicarFiltro() {
             const select2Data = animalSelect.data('select2');
             if (!select2Data) {
@@ -22,8 +25,8 @@
                 return;
             }
 
-            const ajaxOptions = select2Data.options.options.ajax;
-            if (!ajaxOptions) {
+            const ajaxOptions = select2Data.dataAdapter && select2Data.dataAdapter.ajaxOptions;
+            if (!ajaxOptions || ajaxOptions.filtraPorTutor) {
                 return;
             }
 
@@ -39,6 +42,7 @@
                 result.tutor_id = tutorSelect.val() || '';
                 return result;
             };
+            ajaxOptions.filtraPorTutor = true;
         }
 
         function preencherTutorPeloAnimal(animalId) {

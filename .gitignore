@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 .env
 *.log
+venv/
+.venv/
+staticfiles/

@@ -34,8 +34,8 @@ class Castracao(models.Model):
             raise ValidationError({'animal': 'O animal selecionado não pertence ao tutor informado.'})
 
     class Meta:
-        verbose_name = 'Castração'
-        verbose_name_plural = 'Castrações'
+        verbose_name = 'castração'
+        verbose_name_plural = 'castrações'
 
     def __str__(self):
         return f'{self.animal} - {self.data_agendada.strftime("%d/%m/%Y")} - {self.get_periodo_display()}'
