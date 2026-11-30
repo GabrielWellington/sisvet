@@ -101,6 +101,11 @@ class ObitoInline(admin.TabularInline):
 class TutorAdmin(admin.ModelAdmin):
     list_display = ('nome', 'telefone', 'cpf')
     search_fields = ('nome', 'cpf', 'telefone')
+    fieldsets = (
+        ('Dados do tutor', {
+            'fields': ('nome', 'cpf', 'telefone', 'endereco', 'observacoes')
+        }),
+    )
     inlines = [AnimalInline]
 
 

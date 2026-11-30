@@ -11,8 +11,8 @@ class Tutor(models.Model):
     observacoes = models.TextField(blank=True, null=True, verbose_name='Observações')
 
     class Meta:
-        verbose_name = 'Tutor'
-        verbose_name_plural = 'Tutores'
+        verbose_name = 'tutor'
+        verbose_name_plural = 'tutores'
         ordering = ['nome']
 
     def clean(self):
@@ -22,10 +22,10 @@ class Tutor(models.Model):
                 duplicados = duplicados.exclude(pk=self.pk)
             if duplicados.exists():
                 raise ValidationError(
-                    f'Já existe um tutor cadastrado com o nome "{self.nome.strip()}". '
-                    f'Busque pelo nome antes de criar um novo, para evitar cadastro duplicado. '
-                    f'Se for realmente uma pessoa diferente com o mesmo nome, adicione um '
-                    f'diferencial no cadastro (ex: apelido, bairro) para distinguir.'
+                    f'Já existe um tutor cadastrado com o nome “{self.nome.strip()}”. '
+                    f'Pesquise o cadastro existente antes de criar outro. '
+                    f'Se for outra pessoa com o mesmo nome, acrescente um diferencial '
+                    f'ao nome (o bairro ou um apelido, por exemplo).'
                 )
 
     def __str__(self):
@@ -50,7 +50,9 @@ class Animal(models.Model):
     ]
 
     tutor = models.ForeignKey(Tutor, on_delete=models.CASCADE, related_name='animais', verbose_name='Tutor')
-    nome = models.CharField(max_length=100, blank=True, verbose_name='Nome', help_text='')
+    nome = models.CharField(
+        max_length=100, blank=True, verbose_name='Nome',
+        help_text='Pode ficar em branco quando o nome não for conhecido.')
     especie = models.CharField(max_length=10, choices=ESPECIE_CHOICES, verbose_name='Espécie')
     especie_outro = models.CharField(max_length=50, blank=True, null=True, verbose_name='Outra espécie')
     sexo = models.CharField(max_length=10, choices=SEXO_CHOICES, verbose_name='Sexo')
@@ -64,7 +66,7 @@ class Animal(models.Model):
     def clean(self):
         
         if self.especie == 'OUTRO' and not self.especie_outro:
-            raise ValidationError('Informe qual é a espécie quando selecionar "Outro".')
+            raise ValidationError({'especie_outro': 'Informe qual é a espécie quando selecionar “Outro”.'})
 
         if self.especie != 'OUTRO':
             self.especie_outro = None
@@ -90,14 +92,16 @@ class Animal(models.Model):
         return self.status == 'ATIVO'
 
     class Meta:
-        verbose_name = 'Animal'
-        verbose_name_plural = 'Animais'
+        verbose_name = 'animal'
+        verbose_name_plural = 'animais'
         ordering = ['nome']
 
     def __str__(self):
         especie_display = self.get_especie_display() if self.especie != 'OUTRO' else self.especie_outro or 'Outro'
-        nome_exibicao = self.nome if self.nome else f'Sem nome (tutor: {self.tutor.nome})'
-        return f'{nome_exibicao} ({especie_display})'
+        if self.nome:
+            return f'{self.nome} ({especie_display})'
+        # Sem nome, o tutor é o que permite reconhecer o animal nas buscas.
+        return f'Sem nome ({especie_display}) – tutor: {self.tutor.nome}'
 
 
 class ObitoAnimal(models.Model):
@@ -150,8 +154,8 @@ class ObitoAnimal(models.Model):
     observacoes = models.TextField(blank=True, null=True, verbose_name='Observações')
 
     class Meta:
-        verbose_name = 'Óbito de animal'
-        verbose_name_plural = 'Óbitos de animais'
+        verbose_name = 'óbito de animal'
+        verbose_name_plural = 'óbitos de animais'
         ordering = ['-data_obito']
 
     def clean(self):

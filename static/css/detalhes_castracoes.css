@@ -17,6 +17,13 @@
 .castracoes-page .card-contador.cinza { border-top-color: #64748b !important; }
 .castracoes-page .card-contador .titulo { font-size: 14px; font-weight: 600; color: #526476 !important; }
 .castracoes-page .card-contador .valor { margin-top: 8px; font-size: 32px; font-weight: 700; }
+.castracoes-page .cards-especie { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.castracoes-page .card-especie .titulo { font-size: 16px; color: #243746 !important; }
+.castracoes-page .especie-numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.castracoes-page .especie-numeros > div { display: flex; flex-direction: column; }
+.castracoes-page .especie-numeros .valor { margin-top: 0; }
+.castracoes-page .especie-numeros .rotulo { font-size: 13px; font-weight: 600; color: #526476; }
+.castracoes-page .especie-numeros .total { padding-left: 12px; border-left: 1px solid #d6dee3; }
 .castracoes-page .card-destaque { padding: 24px; margin-bottom: 24px; border: 1px solid #b8dcd3; border-left: 5px solid #167873; border-radius: 12px; background: #edf8f3; color: #155849; }
 .castracoes-page .card-destaque.alerta { background: #fff8e6; color: #79510b; border-color: #e5c37c; }
 .castracoes-page .card-destaque.ruim { background: #fff1f2; color: #982333; border-color: #efbdc4; }
@@ -33,10 +40,12 @@
 .castracoes-page table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .castracoes-page th { background: #eef6f5; text-align: left; color: #155849; }
 .castracoes-page td, .castracoes-page th { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+.castracoes-page td.sem-quebra { white-space: nowrap; }
+.castracoes-page .exportar-relatorio + .exportar-relatorio { margin-left: 0; }
 .castracoes-page tbody tr:hover { background: #f1f7f6; }
 .castracoes-page .vazio { padding: 24px 12px; margin: 0; color: #526476; text-align: center; background: #f7f9fb; border-radius: 8px; }
 @media (max-width: 900px) {
-    .castracoes-page .graficos-grid, .castracoes-page .listas-grid { grid-template-columns: minmax(0, 1fr); }
+    .castracoes-page .graficos-grid, .castracoes-page .listas-grid, .castracoes-page .cards-especie { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 575px) {
     .castracoes-page .filtro-campo { max-width: none; flex-basis: 100%; }

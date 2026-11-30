@@ -6,6 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from usuarios.models import PerfilUsuario
 from .models import Animal, ObitoAnimal, Tutor
 
 
@@ -127,18 +128,28 @@ class TutorDoAnimalEndpointTests(TestCase):
         self.animal = Animal.objects.create(tutor=tutor, nome='Bidu', especie='CAO', sexo='MACHO')
         self.url = reverse('tutor_do_animal')
 
+    def veterinaria(self):
+        usuario = User.objects.create_user('vet', password='senha-forte-123')
+        PerfilUsuario.objects.create(usuario=usuario, tipo='VET')
+        return usuario
+
     def test_sem_sessao_nao_expoe_dados(self):
         resposta = self.client.get(self.url, {'animal_id': self.animal.pk})
         self.assertEqual(resposta.status_code, 403)
         self.assertNotIn('Ana Reis', resposta.content.decode())
 
-    def test_usuario_do_painel_recebe_o_tutor(self):
-        usuario = User.objects.create_user('vet', password='senha-forte-123', is_staff=True)
+    def test_usuario_sem_permissao_de_tutores_nao_recebe_dados(self):
+        usuario = User.objects.create_user('semgrupo', password='senha-forte-123', is_staff=True)
         self.client.force_login(usuario)
+        resposta = self.client.get(self.url, {'animal_id': self.animal.pk})
+        self.assertEqual(resposta.status_code, 403)
+        self.assertNotIn('Ana Reis', resposta.content.decode())
+
+    def test_usuario_do_painel_recebe_o_tutor(self):
+        self.client.force_login(self.veterinaria())
         resposta = self.client.get(self.url, {'animal_id': self.animal.pk})
         self.assertEqual(resposta.json()['tutor_nome'], 'Ana Reis')
 
     def test_identificador_invalido(self):
-        usuario = User.objects.create_user('vet', password='senha-forte-123', is_staff=True)
-        self.client.force_login(usuario)
+        self.client.force_login(self.veterinaria())
         self.assertIsNone(self.client.get(self.url, {'animal_id': 'abc'}).json()['tutor_id'])

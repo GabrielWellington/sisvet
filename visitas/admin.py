@@ -52,7 +52,7 @@ class VisitaAdmin(admin.ModelAdmin):
         ('Localização da visita', {
             'fields': ('area', 'setor', 'quadra', 'data_visita')
         }),
-        ('Responsável / endereço', {
+        ('Responsável e endereço', {
             'fields': ('nome_responsavel', 'endereco', 'telefone')
         }),
         ('Animal', {

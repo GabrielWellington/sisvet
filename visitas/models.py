@@ -18,7 +18,7 @@ class Visita(models.Model):
     ]
 
     area = models.CharField(max_length=20, choices=AREA_CHOICES, verbose_name='Área')
-    setor = models.CharField(max_length=20, verbose_name='Setor')
+    setor = models.CharField(max_length=20, blank=True, null=True, verbose_name='Setor')
     quadra = models.CharField(max_length=20, blank=True, null=True, verbose_name='Quadra')
 
     nome_responsavel = models.CharField(max_length=100, verbose_name='Nome do responsável')
@@ -38,15 +38,15 @@ class Visita(models.Model):
     criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Criado em')
 
     def clean(self):
-        if not self.animal_id and not self.nome_animal_nao_cadastrado:
-            raise ValidationError('Informe um animal cadastrado ou escreva o nome do animal não cadastrado.')
-
+        # Setor e identificação do animal são opcionais: muitas visitas são
+        # registradas só com o endereço e o responsável (casa fechada, por exemplo).
+        # Quando tutor e animal são informados, precisam corresponder.
         if self.animal_id and self.tutor_id and self.animal.tutor_id != self.tutor_id:
             raise ValidationError({'animal': 'O animal selecionado não pertence ao tutor informado.'})
 
     class Meta:
-        verbose_name = 'Visita'
-        verbose_name_plural = 'Visitas'
+        verbose_name = 'visita'
+        verbose_name_plural = 'visitas'
 
     def __str__(self):
         return f'{self.nome_responsavel} - {self.data_visita.strftime("%d/%m/%Y")}'

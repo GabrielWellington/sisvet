@@ -9,13 +9,16 @@ from docx import Document
 from atendimentos.models import Atendimento
 from cadastros.models import Animal, Tutor
 from castracoes.models import Castracao
+from usuarios.models import PerfilUsuario
 from vacinacoes.models import BoletimVacinacaoRaiva
 from .views import _coleta_dados_castracoes, _coleta_dados_mes
 
 
 class BaseRelatorio(TestCase):
     def setUp(self):
-        self.usuario = User.objects.create_user('vet', password='senha-forte-123', is_staff=True)
+        # O perfil coloca o usuário no grupo, que dá a permissão de consultar castrações.
+        self.usuario = User.objects.create_user('vet', password='senha-forte-123')
+        PerfilUsuario.objects.create(usuario=self.usuario, tipo='VET')
         self.tutor = Tutor.objects.create(nome='Ana Reis', telefone='14999990000')
         self.cao = Animal.objects.create(tutor=self.tutor, nome='Bidu', especie='CAO', sexo='MACHO')
         self.gata = Animal.objects.create(tutor=self.tutor, nome='Mimi', especie='GATO', sexo='FEMEA')
@@ -27,6 +30,12 @@ class AcessoTests(BaseRelatorio):
             resposta = self.client.get(reverse(nome))
             self.assertEqual(resposta.status_code, 302, nome)
             self.assertTrue(resposta['Location'].startswith('/admin/login/'), nome)
+
+    def test_relatorios_exigem_permissao_de_consultar_castracoes(self):
+        sem_grupo = User.objects.create_user('semgrupo', password='senha-forte-123', is_staff=True)
+        self.client.force_login(sem_grupo)
+        for nome in ('detalhes_castracoes', 'exportar_castracoes_docx', 'relatorio_anual'):
+            self.assertEqual(self.client.get(reverse(nome)).status_code, 403, nome)
 
     def test_ano_ou_mes_invalidos_nao_provocam_erro(self):
         self.client.force_login(self.usuario)
@@ -67,6 +76,16 @@ class CastracoesMensalTests(BaseRelatorio):
         doc = Document(io.BytesIO(arquivo.content))
         valores = [c.text for c in doc.tables[0].rows[1].cells]
         self.assertEqual(valores, ['3', '0', '1', '1', '1', '0'])
+
+    def test_documento_traz_o_cabecalho_da_prefeitura(self):
+        self.client.force_login(self.usuario)
+        arquivo = self.client.get(reverse('exportar_castracoes_docx') + '?mes=9&ano=2026')
+        doc = Document(io.BytesIO(arquivo.content))
+        cabecalho = doc.sections[0].header
+        texto = ' '.join(c.text for c in cabecalho.tables[0].rows[0].cells)
+        self.assertIn('PREFEITURA MUNICIPAL DE PROMISSÃO', texto)
+        # o brasão é a única imagem do cabeçalho
+        self.assertEqual(len(cabecalho._element.xpath('.//pic:pic')), 1)
 
 
 class ResumoAnualTests(BaseRelatorio):

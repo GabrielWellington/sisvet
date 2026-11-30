@@ -7,8 +7,8 @@ class Doenca(models.Model):
     nome = models.CharField(max_length=100, verbose_name='Nome')
 
     class Meta:
-        verbose_name = 'Doença'
-        verbose_name_plural = 'Doenças'
+        verbose_name = 'doença'
+        verbose_name_plural = 'doenças'
 
     def __str__(self):
         return self.nome
@@ -48,8 +48,11 @@ class Atendimento(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='ABERTO', verbose_name='Status')
 
     class Meta:
-        verbose_name = 'Atendimento'
-        verbose_name_plural = 'Atendimentos'
+        verbose_name = 'atendimento'
+        verbose_name_plural = 'atendimentos'
+        permissions = [
+            ('ver_todos_atendimentos', 'Pode ver os atendimentos de todas as veterinárias'),
+        ]
 
     def __str__(self):
         return f'{self.animal} - {self.data_atendimento.strftime("%d/%m/%Y")}'
@@ -67,8 +70,8 @@ class FotoAtendimento(models.Model):
     criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Criado em')
 
     class Meta:
-        verbose_name = 'Foto do atendimento'
-        verbose_name_plural = 'Fotos dos atendimentos'
+        verbose_name = 'foto de atendimento'
+        verbose_name_plural = 'fotos de atendimentos'
 
     def __str__(self):
         return f'Foto - {self.atendimento.animal}'

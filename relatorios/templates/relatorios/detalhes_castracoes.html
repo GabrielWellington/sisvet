@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load static %}
 
-{% block title %}Detalhes de Castrações - SisVet Promissão{% endblock %}
+{% block title %}Detalhes de castrações | SisVet Promissão{% endblock %}
 
 {% block extrastyle %}
 {{ block.super }}
@@ -11,11 +11,11 @@
 
 {% block content %}
 <div class="dashboard-container castracoes-page">
-    <a href="/admin/" class="voltar">← Voltar ao painel</a>
-    <h1 class="dashboard-titulo">Detalhes de Castrações</h1>
-    <p class="resumo-periodo">Acompanhe os agendamentos e resultados de {{ mes_nome_selecionado }} de {{ ano_selecionado }}.</p>
+    <a href="{% url 'admin:index' %}" class="voltar">← Voltar ao painel inicial</a>
+    <h1 class="dashboard-titulo">Detalhes de castrações</h1>
+    <p class="resumo-periodo">Resultados das castrações de {{ mes_nome_selecionado|lower }} de {{ ano_selecionado }}.</p>
 
-    <form method="get" class="castracoes-filtros" aria-label="Filtrar período">
+    <form method="get" class="castracoes-filtros" aria-label="Escolher o mês e o ano">
         <div class="filtro-campo">
             <label for="filtro-mes">Mês</label>
             <select name="mes" id="filtro-mes">
@@ -32,9 +32,9 @@
                 {% endfor %}
             </select>
         </div>
-        <button type="submit" class="btn btn-primary">Aplicar filtros</button>
-        <a class="btn btn-outline-primary exportar-relatorio" href="{% url 'exportar_castracoes_docx' %}?mes={{ mes_selecionado }}&amp;ano={{ ano_selecionado }}">Baixar relatório (Word)</a>
-        <a class="btn btn-outline-secondary exportar-relatorio" href="{% url 'relatorio_anual' %}?ano={{ ano_selecionado }}">Resumo anual {{ ano_selecionado }} (Word)</a>
+        <button type="submit" class="btn btn-primary">Consultar</button>
+        <a class="btn btn-outline-primary exportar-relatorio" href="{% url 'exportar_castracoes_docx' %}?mes={{ mes_selecionado }}&amp;ano={{ ano_selecionado }}">Relatório do mês (Word)</a>
+        <a class="btn btn-outline-secondary exportar-relatorio" href="{% url 'relatorio_anual' %}?ano={{ ano_selecionado }}">Resumo anual de {{ ano_selecionado }} (Word)</a>
     </form>
 
     <!-- Card destaque: taxa de comparecimento -->
@@ -50,11 +50,11 @@
         <div class="titulo">Taxa de comparecimento no mês</div>
         {% if not compareceram_mes and not realizadas_mes and not faltaram_mes %}
             <div class="valor">—</div>
-            <p>Ainda não há agendamentos com resultado neste período.</p>
+            <p>Ainda não há castrações com resultado lançado neste mês.</p>
         {% else %}
             <div class="valor">{{ taxa_comparecimento }}%</div>
+            <small>{{ compareceram_mes|add:realizadas_mes }} compareceram, de {{ compareceram_mes|add:realizadas_mes|add:faltaram_mes }} castrações com resultado lançado (comparecimentos e faltas).</small>
         {% endif %}
-        <small>{{ compareceram_mes|add:realizadas_mes }} compareceram de {{ compareceram_mes|add:realizadas_mes|add:faltaram_mes }} agendamentos com resultado</small>
         </div>
 
     <!-- Cards de contadores -->
@@ -85,52 +85,52 @@
         </div>
     </div>
 
-    <!-- Cards de espécie e sexo -->
-    <h2 class="secao-titulo">🐾 Castrações efetivadas por espécie e sexo</h2>
-    <p class="resumo-periodo">Considera os agendamentos com status Realizada ou Compareceu.</p>
-    <div class="cards-grid">
-        <div class="card-contador azul">
-            <div class="titulo">🐕 Cães machos</div>
-            <div class="valor">{{ cao_macho }}</div>
+    <!-- Espécie e sexo -->
+    <h2 class="secao-titulo">Castrações efetivadas por espécie e sexo</h2>
+    <p class="resumo-periodo">São contadas as castrações com o status Compareceu ou Realizada.</p>
+    <div class="cards-especie">
+        <div class="card-contador card-especie azul">
+            <div class="titulo">Cães</div>
+            <div class="especie-numeros">
+                <div><span class="valor">{{ cao_macho }}</span><span class="rotulo">machos</span></div>
+                <div><span class="valor">{{ cao_femea }}</span><span class="rotulo">fêmeas</span></div>
+                <div class="total"><span class="valor">{{ cao_macho|add:cao_femea }}</span><span class="rotulo">total</span></div>
+            </div>
         </div>
-        <div class="card-contador" style="border-left-color:#f472b6;">
-            <div class="titulo">🐕 Cadelas</div>
-            <div class="valor">{{ cao_femea }}</div>
-        </div>
-        <div class="card-contador" style="border-left-color:#facc15;">
-            <div class="titulo">🐈 Gatos machos</div>
-            <div class="valor">{{ gato_macho }}</div>
-        </div>
-        <div class="card-contador" style="border-left-color:#fb923c;">
-            <div class="titulo">🐈 Gatas</div>
-            <div class="valor">{{ gato_femea }}</div>
+        <div class="card-contador card-especie">
+            <div class="titulo">Gatos</div>
+            <div class="especie-numeros">
+                <div><span class="valor">{{ gato_macho }}</span><span class="rotulo">machos</span></div>
+                <div><span class="valor">{{ gato_femea }}</span><span class="rotulo">fêmeas</span></div>
+                <div class="total"><span class="valor">{{ gato_macho|add:gato_femea }}</span><span class="rotulo">total</span></div>
+            </div>
         </div>
     </div>
 
     <!-- Gráficos -->
     <div class="graficos-grid">
         <div class="grafico-card">
-            <h3>📊 Por espécie e sexo (período selecionado)</h3>
-            <div class="grafico-area"><canvas role="img" aria-label="Gráfico de castrações" id="grafico-especie-sexo"></canvas></div>
+            <h3>Efetivadas por espécie e sexo</h3>
+            <div class="grafico-area"><canvas role="img" aria-label="Gráfico de barras: castrações efetivadas de cães e gatos, machos e fêmeas" id="grafico-especie-sexo"></canvas></div>
         </div>
 
         <div class="grafico-card">
-            <h3>🕐 Manhã vs Tarde (período selecionado)</h3>
-            <div class="grafico-area"><canvas role="img" aria-label="Gráfico de castrações" id="grafico-periodo"></canvas></div>
+            <h3>Efetivadas por período do dia</h3>
+            <div class="grafico-area"><canvas role="img" aria-label="Gráfico: castrações efetivadas pela manhã e à tarde" id="grafico-periodo"></canvas></div>
         </div>
 
         <div class="grafico-card" style="grid-column: 1 / -1;">
-            <h3>📈 Histórico — últimos 6 meses (efetivadas vs faltas)</h3>
-            <div class="grafico-area"><canvas role="img" aria-label="Gráfico de castrações" id="grafico-historico"></canvas></div>
+            <h3>Últimos seis meses: efetivadas e faltas</h3>
+            <div class="grafico-area"><canvas role="img" aria-label="Gráfico de barras: castrações efetivadas e faltas nos últimos seis meses" id="grafico-historico"></canvas></div>
         </div>
     </div>
 
     <!-- Listas -->
     <div class="listas-grid">
         <div class="lista-card">
-            <h3>❌ Faltas em {{ mes_nome_selecionado }}/{{ ano_selecionado }} ({{ total_faltas_do_mes }})</h3>
+            <h3>Faltas em {{ mes_nome_selecionado|lower }} de {{ ano_selecionado }} ({{ total_faltas_do_mes }})</h3>
             {% if faltas_do_mes %}
-                <div style="max-height:420px;overflow-y:auto;">
+                <div>
                 <div class="tabela-responsiva"><table>
                     <thead>
                         <tr>
@@ -144,23 +144,23 @@
                     <tbody>
                         {% for c in faltas_do_mes %}
                         <tr>
-                            <td>{{ c.data_agendada|date:"d/m/Y" }}</td>
+                            <td class="sem-quebra">{{ c.data_agendada|date:"d/m/Y" }}</td>
                             <td>{{ c.get_periodo_display }}</td>
                             <td>{{ c.animal.nome|default:"(sem nome)" }}</td>
                             <td>{{ c.tutor.nome }}</td>
-                            <td>{{ c.tutor.telefone|default:"—" }}</td>
+                            <td class="sem-quebra">{{ c.tutor.telefone|default:"—" }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table></div>
                 </div>
             {% else %}
-                <p class="vazio">Nenhuma falta registrada em {{ mes_nome_selecionado }}/{{ ano_selecionado }}.</p>
+                <p class="vazio">Nenhuma falta registrada em {{ mes_nome_selecionado|lower }} de {{ ano_selecionado }}.</p>
             {% endif %}
         </div>
 
         <div class="lista-card">
-            <h3>📅 Próximas castrações agendadas</h3>
+            <h3>Próximas castrações agendadas</h3>
             {% if proximas %}
                 <div class="tabela-responsiva"><table>
                     <thead>
@@ -174,7 +174,7 @@
                     <tbody>
                         {% for c in proximas %}
                         <tr>
-                            <td>{{ c.data_agendada|date:"d/m/Y" }}</td>
+                            <td class="sem-quebra">{{ c.data_agendada|date:"d/m/Y" }}</td>
                             <td>{{ c.get_periodo_display }}</td>
                             <td>{{ c.animal.nome|default:"(sem nome)" }}</td>
                             <td>{{ c.tutor.nome }}</td>
@@ -189,33 +189,32 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{% static 'vendor/chartjs/chart.umd.js' %}"></script>
 <script>
 Chart.defaults.color = '#475569';
 Chart.defaults.borderColor = '#e2e8f0';
 
-// Por espécie e sexo
+// Efetivadas por espécie e sexo
 new Chart(document.getElementById('grafico-especie-sexo'), {
     type: 'bar',
     data: {
-        labels: ['Cão Macho', 'Cão Fêmea', 'Gato Macho', 'Gato Fêmea'],
-        datasets: [{
-            label: 'Castrações',
-            data: [{{ cao_macho }}, {{ cao_femea }}, {{ gato_macho }}, {{ gato_femea }}],
-            backgroundColor: ['#60a5fa', '#f472b6', '#facc15', '#fb923c'],
-        }]
+        labels: ['Cães', 'Gatos'],
+        datasets: [
+            { label: 'Machos', data: [{{ cao_macho }}, {{ gato_macho }}], backgroundColor: '#2563a6' },
+            { label: 'Fêmeas', data: [{{ cao_femea }}, {{ gato_femea }}], backgroundColor: '#167873' }
+        ]
     },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
 });
 
-// Manhã vs Tarde
+// Efetivadas por período do dia
 new Chart(document.getElementById('grafico-periodo'), {
     type: 'doughnut',
     data: {
         labels: ['Manhã', 'Tarde'],
         datasets: [{
             data: [{{ manha_mes }}, {{ tarde_mes }}],
-            backgroundColor: ['#facc15', '#fb923c'],
+            backgroundColor: ['#e0a526', '#2563a6'],
         }]
     },
     options: { responsive: true, maintainAspectRatio: false }
@@ -230,16 +229,16 @@ new Chart(document.getElementById('grafico-historico'), {
             {
                 label: 'Efetivadas',
                 data: {{ historico_realizadas|safe }},
-                backgroundColor: '#4ade80',
+                backgroundColor: '#167873',
             },
             {
                 label: 'Faltas',
                 data: {{ historico_faltas|safe }},
-                backgroundColor: '#ef4444',
+                backgroundColor: '#b42332',
             }
         ]
     },
-    options: { responsive: true, maintainAspectRatio: false }
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
 });
 </script>
 {% endblock %}

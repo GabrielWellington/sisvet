@@ -22,9 +22,12 @@ class VisitaTests(TestCase):
     def test_aceita_animal_nao_cadastrado_pelo_nome(self):
         self.visita(nome_animal_nao_cadastrado='Pretinha').full_clean()
 
-    def test_exige_alguma_identificacao_do_animal(self):
-        with self.assertRaises(ValidationError):
-            self.visita().full_clean()
+    def test_aceita_visita_sem_identificacao_do_animal(self):
+        # Casa fechada ou recusa: registra-se a visita mesmo sem saber do animal.
+        self.visita(situacao='CASA_FECHADA').full_clean()
+
+    def test_setor_e_opcional(self):
+        self.visita(setor=None, nome_animal_nao_cadastrado='Pretinha').full_clean()
 
     def test_rejeita_animal_de_outro_tutor(self):
         with self.assertRaises(ValidationError):

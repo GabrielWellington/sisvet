@@ -1,0 +1,202 @@
+# Textos do painel do SisVet em português.
+#
+# O tema Jazzmin é distribuído sem as traduções compiladas, por isso vários
+# rótulos apareciam em inglês ("Dashboard", "Go", "General"). Este arquivo
+# traduz esses rótulos e ajusta frases do Django que ficavam com a
+# concordância errada ("Adicionar outro Doença", "Remover Castrações
+# selecionados").
+#
+# Depois de alterar este arquivo, gere o django.mo:
+#     python manage.py compilemessages        (exige o gettext instalado)
+msgid ""
+msgstr ""
+"Project-Id-Version: SisVet\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+# ---------------------------------------------------------------- tema Jazzmin
+msgid "Dashboard"
+msgstr "Painel inicial"
+
+msgid "General"
+msgstr "Dados gerais"
+
+msgid "Go"
+msgstr "Aplicar"
+
+msgid "Actions"
+msgstr "Ações"
+
+msgid "Account"
+msgstr "Conta"
+
+msgid "See Profile"
+msgstr "Meus dados"
+
+msgid "Jazzmin version"
+msgstr "Tema Jazzmin"
+
+msgid "Copyright"
+msgstr "Copyright"
+
+msgid "All rights reserved."
+msgstr "Todos os direitos reservados."
+
+msgid "Run the selected action"
+msgstr "Aplicar a ação escolhida"
+
+msgid "Please correct the errors below."
+msgstr "Corrija os erros indicados abaixo."
+
+msgid "Popup closing..."
+msgstr "Fechando a janela..."
+
+msgid "Enter a username and password."
+msgstr "Informe o usuário e a senha."
+
+msgid "First, enter a username and password. Then, you'll be able to edit more user options."
+msgstr "Primeiro informe o usuário e a senha. Em seguida, você poderá definir o perfil e os demais dados."
+
+msgid "Enter a new password for the user <strong>%(username)s</strong>."
+msgstr "Informe a nova senha do usuário <strong>%(username)s</strong>."
+
+msgid "Please enter your old password, for security's sake, and then enter your new password twice so we can verify you typed it in correctly."
+msgstr "Por segurança, informe a senha atual e depois digite a nova senha duas vezes, para conferir se ela foi digitada corretamente."
+
+msgid "Forgotten your password or username?"
+msgstr "Esqueceu a senha ou o usuário?"
+
+msgid "You are authenticated as %(username)s, but are not authorized to access this page. Would you like to login to a different account?"
+msgstr "Você está conectado como %(username)s, mas não tem permissão para acessar esta página. Deseja entrar com outra conta?"
+
+msgid "This object doesn't have a change history. It probably wasn't added via this admin site."
+msgstr "Este registro não tem histórico de alterações. Provavelmente não foi incluído por este painel."
+
+msgid "%(timesince)s ago"
+msgstr "há %(timesince)s"
+
+msgid "%(full_result_count)s total"
+msgstr "%(full_result_count)s no total"
+
+msgid "Select all %(total_count)s %(module_name)s"
+msgstr "Selecionar todos os %(total_count)s registros"
+
+msgid "Skip to main content"
+msgstr "Ir para o conteúdo principal"
+
+msgid "Skip to navigation"
+msgstr "Ir para o menu"
+
+# ---------------------------------------------------------------- frases do Django sem concordância de gênero
+msgid "Add another %(model)s"
+msgstr "Cadastrar %(model)s"
+
+msgid "Change selected %(model)s"
+msgstr "Alterar o cadastro de %(model)s"
+
+msgid "View selected %(model)s"
+msgstr "Ver o cadastro de %(model)s"
+
+msgid "Delete selected %(model)s"
+msgstr "Excluir o cadastro de %(model)s"
+
+msgid "Add another %(verbose_name)s"
+msgstr "Adicionar mais um registro"
+
+msgid "Save and add another"
+msgstr "Salvar e adicionar outro"
+
+msgid "Delete selected %(verbose_name_plural)s"
+msgstr "Excluir os registros selecionados"
+
+msgid "Select %s to change"
+msgstr "Escolha o registro de %s para alterar"
+
+msgid "Select %s to view"
+msgstr "Escolha o registro de %s para consultar"
+
+msgid "The {name} “{obj}” was added successfully."
+msgstr "Registro incluído com sucesso: {name} “{obj}”."
+
+msgid "The {name} “{obj}” was added successfully. You may edit it again below."
+msgstr "Registro incluído com sucesso: {name} “{obj}”. Você pode continuar editando abaixo."
+
+msgid "The {name} “{obj}” was added successfully. You may add another {name} below."
+msgstr "Registro incluído com sucesso: {name} “{obj}”. Você pode incluir outro registro abaixo."
+
+msgid "The {name} “{obj}” was changed successfully."
+msgstr "Alteração salva com sucesso: {name} “{obj}”."
+
+msgid "The {name} “{obj}” was changed successfully. You may edit it again below."
+msgstr "Alteração salva com sucesso: {name} “{obj}”. Você pode continuar editando abaixo."
+
+msgid "The {name} “{obj}” was changed successfully. You may add another {name} below."
+msgstr "Alteração salva com sucesso: {name} “{obj}”. Você pode incluir outro registro abaixo."
+
+msgid "The %(name)s “%(obj)s” was deleted successfully."
+msgstr "Registro excluído com sucesso: %(name)s “%(obj)s”."
+
+msgid "%(name)s with ID “%(key)s” doesn’t exist. Perhaps it was deleted?"
+msgstr "Não existe %(name)s com o código “%(key)s”. O registro pode ter sido excluído."
+
+msgid "Successfully deleted %(count)d %(items)s."
+msgstr "Registros excluídos com sucesso: %(count)d (%(items)s)."
+
+msgid "%(count)s %(name)s was changed successfully."
+msgid_plural "%(count)s %(name)s were changed successfully."
+msgstr[0] "Alteração salva com sucesso em %(count)s registro (%(name)s)."
+msgstr[1] "Alterações salvas com sucesso em %(count)s registros (%(name)s)."
+
+msgid "Items must be selected in order to perform actions on them. No items have been changed."
+msgstr "Selecione ao menos um registro para aplicar a ação. Nada foi alterado."
+
+msgid "Are you sure you want to delete the %(object_name)s “%(escaped_object)s”? All of the following related items will be deleted:"
+msgstr "Tem certeza de que deseja excluir este registro (%(object_name)s “%(escaped_object)s”)? Os itens relacionados abaixo também serão excluídos:"
+
+msgid "Are you sure you want to delete the selected %(objects_name)s? All of the following objects and their related items will be deleted:"
+msgstr "Tem certeza de que deseja excluir os registros selecionados (%(objects_name)s)? Os registros abaixo e os itens relacionados a eles serão excluídos:"
+
+msgid "Deleting the selected %(objects_name)s would require deleting the following protected related objects:"
+msgstr "Não é possível excluir os registros selecionados (%(objects_name)s), porque os registros abaixo dependem deles:"
+
+msgid "Deleting the selected %(objects_name)s would result in deleting related objects, but your account doesn't have permission to delete the following types of objects:"
+msgstr "Excluir os registros selecionados (%(objects_name)s) apagaria também registros relacionados, e a sua conta não tem permissão para excluir os seguintes tipos de registro:"
+
+# as mesmas frases, na forma usada pelas telas de exclusão do tema
+msgid "Are you sure you want to delete the %(object_name)s \"%(escaped_object)s\"? All of the following related items will be deleted:"
+msgstr "Tem certeza de que deseja excluir este registro (%(object_name)s “%(escaped_object)s”)? Os itens relacionados abaixo também serão excluídos:"
+
+msgid "Deleting the %(object_name)s '%(escaped_object)s' would require deleting the following protected related objects:"
+msgstr "Não é possível excluir este registro (%(object_name)s “%(escaped_object)s”), porque os registros abaixo dependem dele:"
+
+msgid "Deleting the %(object_name)s '%(escaped_object)s' would result in deleting related objects, but your account doesn't have permission to delete the following types of objects:"
+msgstr "Excluir este registro (%(object_name)s “%(escaped_object)s”) apagaria também registros relacionados, e a sua conta não tem permissão para excluir os seguintes tipos de registro:"
+
+msgid "Delete multiple objects"
+msgstr "Excluir vários registros"
+
+msgid "Objects"
+msgstr "Registros"
+
+msgid "Yes, I’m sure"
+msgstr "Sim, excluir"
+
+msgid "No, take me back"
+msgstr "Não, voltar"
+
+msgid "Click here to select the objects across all pages"
+msgstr "Clique para selecionar os registros de todas as páginas"
+
+msgid "Clear selection"
+msgstr "Limpar seleção"
+
+msgid "None available"
+msgstr "Nenhuma ação registrada"
+
+msgid "%(counter)s result"
+msgid_plural "%(counter)s results"
+msgstr[0] "%(counter)s resultado"
+msgstr[1] "%(counter)s resultados"
